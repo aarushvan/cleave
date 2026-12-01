@@ -254,13 +254,37 @@ func mergeRegion(base, left, right region, prefix, lang string) ([]string, int) 
 	return out, conflicts
 }
 
+func finalLineEnding(text string) string {
+	switch {
+	case strings.HasSuffix(text, "\r\n"):
+		return "\r\n"
+	case strings.HasSuffix(text, "\n"):
+		return "\n"
+	default:
+		return ""
+	}
+}
+
 func Merge3(base, left, right, lang string) MergeResult {
-	// Treat the file's final newline separately so moving a declaration to
-	// or from EOF does not turn an otherwise identical line into a body edit.
+	// Fill in the missing terminator for comparison so an EOF newline edit
+	// can compose with changes to the final line or a declaration move.
+	ending := finalLineEnding(base)
+	if ending == "" {
+		l, r := finalLineEnding(left), finalLineEnding(right)
+		switch {
+		case l == "":
+			ending = r
+		case r == "" || l == r:
+			ending = l
+		}
+	}
+	if ending == "" {
+		ending = "\n"
+	}
 	regionOf := func(text string) region {
 		ls := lines(text)
-		if len(ls) > 0 && !strings.HasSuffix(text, "\n") {
-			ls[len(ls)-1] += "\n"
+		if len(ls) > 0 && finalLineEnding(text) == "" {
+			ls[len(ls)-1] += ending
 		}
 		return region{text: text, lines: ls, to: len(ls)}
 	}
@@ -271,6 +295,8 @@ func Merge3(base, left, right, lang string) MergeResult {
 		rb, re := ParseBlocks(right, lang)
 		if be == nil && le == nil && re == nil {
 			b.blocks, l.blocks, r.blocks = wholeBlocks(base, bb), wholeBlocks(left, lb), wholeBlocks(right, rb)
+		} else {
+			lang = ""
 		}
 	}
 	prefix := "\x00"
@@ -284,7 +310,13 @@ func Merge3(base, left, right, lang string) MergeResult {
 		finalNL = strings.HasSuffix(right, "\n")
 	}
 	if conflicts == 0 && !finalNL {
-		text = strings.TrimSuffix(text, "\n")
+		// Strip the exact synthetic ending when it survives on the final line.
+		// In mixed-ending inputs the final line may come from another position.
+		if strings.HasSuffix(text, ending) {
+			text = strings.TrimSuffix(text, ending)
+		} else {
+			text = strings.TrimSuffix(text, finalLineEnding(text))
+		}
 	}
 	return MergeResult{Text: text, Conflicts: conflicts}
 }

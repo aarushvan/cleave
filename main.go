@@ -13,7 +13,7 @@ var version = "v0.1.1"
 
 const usage = "Usage:\n" +
 	"  cleave diff <old> <new> [--mode ast|line] [--json] [--no-color]\n" +
-	"  cleave merge <base> <left> <right> [--out <file>] [--json]\n" +
+	"  cleave merge <base> <left> <right> [--mode ast|line] [--out <file>] [--json]\n" +
 	"  cleave version\n"
 
 func main() {
@@ -85,9 +85,9 @@ func run(args []string, stdout, stderr io.Writer, color bool) int {
 	asJSON := fs.Bool("json", false, "write JSON to stdout")
 	mode, noColor, outPath := "ast", false, ""
 	want := 3
+	fs.StringVar(&mode, "mode", "ast", "comparison mode: ast or line")
 	if diff {
 		want = 2
-		fs.StringVar(&mode, "mode", "ast", "diff mode: ast or line")
 		fs.BoolVar(&noColor, "no-color", false, "disable ANSI colors")
 	} else {
 		fs.StringVar(&outPath, "out", "", "write merged text to this file")
@@ -104,7 +104,7 @@ func run(args []string, stdout, stderr io.Writer, color bool) int {
 		return 2
 	}
 	if mode != "ast" && mode != "line" {
-		return fail(fmt.Errorf("invalid diff mode %q", mode))
+		return fail(fmt.Errorf("invalid comparison mode %q", mode))
 	}
 	input := make([]string, want)
 	lang := language(paths[0])
@@ -135,6 +135,9 @@ func run(args []string, stdout, stderr io.Writer, color bool) int {
 		return 0
 	}
 
+	if mode == "line" {
+		lang = ""
+	}
 	result := Merge3(input[0], input[1], input[2], lang)
 	if outPath != "" {
 		if err := os.WriteFile(outPath, []byte(result.Text), 0644); err != nil {

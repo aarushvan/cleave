@@ -47,11 +47,14 @@ one-based line numbers and retain line terminators in their text.
 ```sh
 ./cleave merge base.go left.go right.go --out merged.go
 ./cleave merge base.ts left.ts right.ts --json
+./cleave merge base.go left.go right.go --mode line
 ```
 
 Supply the common ancestor, left branch, and right branch in that order.
 If one side moves a declaration and the other edits it, the merged result
-places the edits at the new location. With no output path, merged text goes
+places the edits at the new location. Use `--mode line` to disable move detection
+and same-line token merging. The merge combines a final newline change with
+edits to the last line for LF and CRLF files. With no output path, merged text goes
 to stdout. JSON returns `text` and `conflicts`. With both flags, the file receives
 merged text and stdout receives JSON.
 
@@ -70,6 +73,11 @@ Lexical recognition is heuristic for language-specific syntax such as
 macros, computed method names, and complex declarators. Shared-line
 declarations use line-level comparison. Unsupported or mismatched
 extensions and malformed Go inputs fall back to line-level comparison.
+
+## Benchmark
+
+Run `go test -run '^$' -bench '^BenchmarkStationary$' -benchmem` to measure
+declaration ordering on 8,192 synthetic pairs.
 
 ## Release
 

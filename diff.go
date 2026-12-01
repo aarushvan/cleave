@@ -217,30 +217,59 @@ func pairBlocks(a, b []Block, merge bool) []blockPair {
 
 func abs(n int) int { return max(n, -n) }
 
-// An increasing subsequence anchors declarations in their old relative order.
-// Exact pairs break ties so a two-block swap can expose the edited mover.
+// Anchor the longest increasing subsequence of new positions. Among equally
+// long chains, prefer more raw-exact matches, then the earliest old position.
 func stationary(pairs []blockPair) []bool {
-	best := -1
-	weight, prev := make([]int, len(pairs)), make([]int, len(pairs))
+	type chain struct {
+		length, exact, prev int
+	}
+	positions := make([]int, len(pairs))
 	for i, p := range pairs {
-		w := len(pairs) + 1
-		if p.exact {
-			w++
+		positions[i] = p.b
+	}
+	sort.Ints(positions)
+
+	// A Fenwick tree stores the best chain ending in each prefix of new
+	// positions. Chain zero is empty, so tree entries can be zero-initialized.
+	chains := make([]chain, len(pairs)+1)
+	tree := make([]int, len(chains))
+	better := func(a, b int) bool {
+		x, y := chains[a], chains[b]
+		if x.length != y.length {
+			return x.length > y.length
 		}
-		weight[i], prev[i] = w, -1
-		for j := range i {
-			if pairs[j].b < p.b && weight[j]+w > weight[i] {
-				weight[i], prev[i] = weight[j]+w, j
+		if x.exact != y.exact {
+			return x.exact > y.exact
+		}
+		return a < b
+	}
+	best := 0
+	for i, p := range pairs {
+		rank := sort.SearchInts(positions, p.b) + 1
+		prev := 0
+		for j := rank - 1; j > 0; j -= j & -j {
+			if better(tree[j], prev) {
+				prev = tree[j]
 			}
 		}
-		if best == -1 || weight[i] > weight[best] {
-			best = i
+		id := i + 1
+		chains[id] = chain{length: chains[prev].length + 1, exact: chains[prev].exact, prev: prev}
+		if p.exact {
+			chains[id].exact++
+		}
+		for j := rank; j < len(tree); j += j & -j {
+			if better(id, tree[j]) {
+				tree[j] = id
+			}
+		}
+		if better(id, best) {
+			best = id
 		}
 	}
 	keep := make([]bool, len(pairs))
-	for best >= 0 {
-		keep[best] = true
-		best = prev[best]
+	for best != 0 {
+		keep[best-1] = true
+		best = chains[best].prev
 	}
 	return keep
 }
