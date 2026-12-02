@@ -168,6 +168,19 @@ func TestCLIJSON(t *testing.T) {
 	}
 }
 
+func TestCLIDiffOptionTerminator(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	old := filepath.Join(t.TempDir(), "old.txt")
+	if err := os.WriteFile(old, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	missing := "-cleave-missing-input.txt"
+	code := run([]string{"diff", old, "--mode=line", "--", missing}, &stdout, &stderr, false)
+	if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "open "+missing+":") {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, &stdout, &stderr)
+	}
+}
+
 func TestMyersShortestScript(t *testing.T) {
 	cases := [][]string{nil}
 	for n, from := 1, 0; n <= 6; n++ {
